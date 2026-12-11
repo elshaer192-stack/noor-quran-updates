@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f0df"><title>تحميل نور القرآن</title>
+<link rel="icon" href="pwa/icon-192.png"><style>body{margin:0;background:#f6f0df;color:#263d2e;font-family:Arial,sans-serif;line-height:1.7}main{max-width:560px;margin:auto;padding:36px 18px}header{margin-bottom:17px}header img{width:68px;border-radius:18px}h1{margin:0;font-size:2.1rem}p{margin:.3rem 0 1rem}section{border:1px solid #d8ca9d;border-radius:18px;background:#fffaf0;margin:12px 0;padding:16px}h2{margin:0}a.cta{padding:9px 15px;display:inline-block;border-radius:10px;background:#21523b;color:white;text-decoration:none;font-weight:bold}small{display:block;margin-top:8px;color:#4e6251}footer{margin-top:18px;font-size:.9rem}a{color:#205039}</style>
+<main><header><img src="pwa/icon-192.png" alt=""><h1>نور القرآن</h1><p>القرآن الكريم، مواقيت الصلاة والأذكار، ومقاطع تلاوة جاهزة للمشاركة.</p></header>
+<section><h2>أندرويد</h2><p>نزّل ملف التثبيت الرسمي <bdi>APK</bdi>. لو عندك نور بالفعل، ثبّت التحديث فوق النسخة الحالية.</p><a class="cta" id="android" href="https://github.com/elshaer192-stack/noor-quran-updates/releases/latest">أحدث إصدار لأندرويد</a><small id="version"></small></section>
+<section><h2>آيفون</h2><p>افتح نور في سفاري، ثم اضغط «مشاركة» واختَر «إضافة إلى الشاشة الرئيسية».</p><a class="cta" href="pwa/">افتح نور للآيفون</a><small>تنبيهات الأذان عند إغلاق التطبيق ليست كنسخة أندرويد. يمكنك إضافة تذكيرات الصلاة إلى التقويم.</small></section>
+<footer>الإصدار التجريبي الخاص غير متاح من هذه الصفحة.</footer></main>
+<script>fetch('version.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(v=>{if(!/^\d+\.\d+\.\d+$/.test(v.version)||v.apkUrl!==`https://github.com/elshaer192-stack/noor-quran-updates/releases/download/v${v.version}/noor-quran.apk`)return;document.getElementById('android').href=v.apkUrl;document.getElementById('android').textContent='تحميل APK';document.getElementById('version').textContent='الإصدار '+v.version;}).catch(()=>{});</script>
+</html>
