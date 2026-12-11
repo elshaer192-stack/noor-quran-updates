@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'quran-karim-shell-v4';
+const SHELL_CACHE = 'noor-iphone-pwa-1.0.48-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -42,7 +42,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys
-      .filter((key) => key.startsWith('quran-karim-shell-') && key !== SHELL_CACHE)
+      .filter((key) => (key.startsWith('noor-iphone-pwa-') || key.startsWith('quran-karim-shell-')) && key !== SHELL_CACHE)
       .map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
@@ -55,15 +55,32 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Media range requests must reach the network untouched: 206 responses cannot be cached.
-  if (request.headers.has('range')) return;
+  const range = request.headers.get('range');
+  if (range) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const hit = await cache.match(request.url);
+      const match = /^bytes=(\d*)-(\d*)$/i.exec(range);
+      if ((!match || (!match[1] && !match[2]))) return fetch(request);
+      if (!hit) {
+        const headers = new Headers(request.headers);
+        return fetch(new Request(request.url, {headers, credentials:'same-origin', cache:'no-store'}));
+      }
+      const blob = await hit.blob();
+      const start = match[1] ? Number(match[1]) : Math.max(0, blob.size - Number(match[2]));
+      const end = match[1] && match[2] ? Math.min(blob.size-1, Number(match[2])) : blob.size-1;
+      if (start > end || start >= blob.size) return new Response(null, {status:416, headers:{'Content-Range':`bytes */${blob.size}`}});
+      return new Response(blob.slice(start,end+1), {status:206,headers:{'Content-Range':`bytes ${start}-${end}/${blob.size}`,'Content-Length':String(end-start+1),'Content-Type':blob.type,'Accept-Ranges':'bytes'}});
+    })());
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
         const cache = await caches.open(SHELL_CACHE);
-        await cache.put(self.registration.scope, response.clone());
+        if (response.ok && !response.redirected && response.headers.get('Content-Type')?.includes('text/html')) await cache.put(self.registration.scope, response.clone());
         return response;
       } catch {
         const cache = await caches.open(SHELL_CACHE);
@@ -79,9 +96,38 @@ self.addEventListener('fetch', (event) => {
     if (cached) return cached;
 
     const response = await fetch(request);
-    if (response.status === 200 && response.type !== 'opaque') {
-      await cache.put(request, response.clone());
+    if (response.status === 200 && !response.redirected && response.type !== 'opaque') {
+      try { await cache.put(request, response.clone()); } catch { /* Storage pressure must not break online reading or playback. */ }
     }
     return response;
+  })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'NOOR_CACHE_ALL' || !event.ports[0]) return;
+  const port = event.ports[0];
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(SHELL_CACHE);
+      const response = await fetch(new URL('noor-offline-index.json', self.registration.scope));
+      if (!response.ok) throw Error('index');
+      const index = await response.json();
+      const paths = Object.values(index).flat();
+      await self.navigator.storage?.persist?.().catch(() => false);
+      let cursor = 0, done = 0;
+      await Promise.all(Array.from({length:4}, async () => {
+        while (cursor < paths.length) {
+          const url = new URL(paths[cursor++], self.registration.scope);
+          if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) throw Error('scope');
+          if (!(await cache.match(url.href))) {
+            const r = await fetch(url.href);
+            if (!r.ok || r.redirected || r.headers.get('Content-Type')?.includes('text/html')) throw Error('asset');
+            await cache.put(url.href, r);
+          }
+          if (++done % 10 === 0) port.postMessage({done,total:paths.length});
+        }
+      }));
+      port.postMessage({complete:true});
+    } catch (error) {port.postMessage({error:error?.name === 'QuotaExceededError' ? 'quota' : 'offline-cache-incomplete'});}
   })());
 });
